@@ -13,6 +13,7 @@ from src.constants import (
     OUTPUT_DIRECTORY_PATH,
     RAW_AVM_DATA_FILE_NAME_FORMAT,
     RAW_AVM_DATA_PATH,
+    STATUSES,
     WEEKDAYS,
 )
 
@@ -56,7 +57,7 @@ def read_avm_data(input_file_path: Path) -> pd.DataFrame:
         入力先となるファイルのパス．
     
     :return:
-        pd.DataFrame型で表されたデータ．
+        AVMシステムデータ．
     
     :raises UnicodeError:
         規定の文字符号化方式で読み込めなかった場合．
@@ -71,6 +72,34 @@ def read_avm_data(input_file_path: Path) -> pd.DataFrame:
     raise UnicodeError(f'⚠️ ファイル（{input_file_path}）の文字符号化方式が規定の方式と異なります．')
 
 
+def normalize_status(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    動態の表記揺れを統一する関数．
+
+    :param df:
+        AVMシステムデータ．
+
+    :return:
+        表記揺れが統一されたAVMシステムデータ．
+    """
+
+    status_mapping = {
+        variant: normalized
+            for normalized, variants in STATUSES.items()
+                for variant in variants
+    }
+
+    # 動態の表記揺れを統一する
+    df[AVM_DATA_COLUMNS[6]] = (
+        df[AVM_DATA_COLUMNS[6]]
+            .astype('string')
+                .str.strip()
+                    .replace(status_mapping)
+    )
+
+    return df
+
+
 def normalize_raw_data_file(input_file_path: Path, output_directory_path: Path = OUTPUT_DIRECTORY_PATH) -> None:
     """
     生のAVMシステムデータを正規化する関数．
@@ -80,6 +109,7 @@ def normalize_raw_data_file(input_file_path: Path, output_directory_path: Path =
     - カラムの統一
     - 受信時刻のフォーマットの変更
     - 緯度経度のフォーマットの変更
+    - 動態の表記揺れの統一する
     - ファイル名の変更
 
     :param input_file:
@@ -110,6 +140,9 @@ def normalize_raw_data_file(input_file_path: Path, output_directory_path: Path =
     for column in [AVM_DATA_COLUMNS[4], AVM_DATA_COLUMNS[5]]:
         df[column] = pd.to_numeric(df[column], errors='coerce').div(1_000_000)
         df[column] = df[column].map(lambda value: f'{value:.6f}' if pd.notna(value) else '')
+
+    # 動態の表記揺れを統一する
+    df = normalize_status(df)
 
     # 出力先となるファイルのパスを設定する
     output_file_path = output_directory_path / date_datum.strftime('%Y') / date_datum.strftime('%m') / f'{date_datum.strftime("%Y%m%d")}{WEEKDAYS[date_datum.weekday()]}.csv'
