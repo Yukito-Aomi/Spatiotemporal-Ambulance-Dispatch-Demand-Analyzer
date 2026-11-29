@@ -76,17 +76,17 @@ def extract_dispatches(df: pd.DataFrame) -> pd.DataFrame:
                 if dispatch is not None:
 
                     # 現場到着所要時間を算出する
-                    arrival_time = (
-                        row[AVM_DATA_COLUMNS[3]] - dispatch[DISPATCHES_COLUMNS[1]]
-                    ).total_seconds()
+                    arrival_time = int(
+                        (row[AVM_DATA_COLUMNS[3]] - dispatch[DISPATCHES_COLUMNS[1]]).total_seconds()
+                    )
 
                     # １件の救急出動履歴を確定する
                     dispatches.append({
                         **dispatch,
                         DISPATCHES_COLUMNS[2]: row[AVM_DATA_COLUMNS[3]],  # 車両コード
                         DISPATCHES_COLUMNS[3]: arrival_time,              # 現場到着所要時間
-                        DISPATCHES_COLUMNS[4]: row[AVM_DATA_COLUMNS[5]],  # 緯度
-                        DISPATCHES_COLUMNS[5]: row[AVM_DATA_COLUMNS[6]],  # 経度
+                        DISPATCHES_COLUMNS[4]: row[AVM_DATA_COLUMNS[4]],  # 緯度
+                        DISPATCHES_COLUMNS[5]: row[AVM_DATA_COLUMNS[5]],  # 経度
                     })
 
                     dispatch = None
