@@ -65,11 +65,55 @@ def read_avm_data(input_file_path: Path) -> pd.DataFrame:
 
     for encoding in ENCODINGS:
         try:
-            return pd.read_csv(input_file_path, header=None, skiprows=1, encoding=encoding)
+            return pd.read_csv(input_file_path, header=None, skiprows=1, encoding=encoding, dtype='string')
         except UnicodeDecodeError:
             continue
 
     raise UnicodeError(f'⚠️ ファイル（{input_file_path}）の文字符号化方式が規定の方式と異なります．')
+
+
+
+def convert_dms_to_decimal(value: str) -> float:
+    """
+    度分秒形式の座標を10進数形式に変換する関数．
+
+    元データは9桁の整数であり、以下の形式を想定する．
+
+    DDDMMSSss
+
+    :param value:
+        度分秒形式の座標値．
+
+    :return:
+        10進数形式の座標値．
+
+    :raises ValueError:
+        座標値が不正な場合．
+    """
+
+    if pd.isna(value) or str(value).strip() == '':
+        return float('nan')
+
+    value = str(value).strip()
+
+    # 9桁の座標値に統一する
+    value = value.zfill(9)
+
+    # 数字以外の文字が含まれていないか確認する
+    if not re.fullmatch(r'\d{9}', value):
+        raise ValueError(f'不正な座標値です: {value}')
+
+    # 度・分・秒に分解する
+    degrees = int(value[:3])
+    minutes = int(value[3:5])
+    seconds = float(value[5:7] + '.' + value[7:9])
+
+    # 分・秒の範囲を確認する
+    if minutes >= 60 or seconds >= 60:
+        raise ValueError(f'不正な座標値です: {value}')
+
+    # 10進数形式に変換する
+    return degrees + minutes / 60 + seconds / 3600
 
 
 def normalize_status(df: pd.DataFrame) -> pd.DataFrame:
@@ -108,7 +152,7 @@ def normalize_raw_data_file(input_file_path: Path, output_directory_path: Path =
     - 文字符号化方式の統一
     - カラムの統一
     - 受信時刻のフォーマットの変更
-    - 緯度経度のフォーマットの変更
+    - 緯度経度の進数変換
     - 動態の表記揺れの統一する
     - ファイル名の変更
 
@@ -136,10 +180,13 @@ def normalize_raw_data_file(input_file_path: Path, output_directory_path: Path =
     # 受信時刻のフォーマットを変換する
     df[AVM_DATA_COLUMNS[3]] = pd.to_datetime(df[AVM_DATA_COLUMNS[3]].astype('string'), format='%Y%m%d%H%M%S', errors='coerce').dt.strftime('%Y-%m-%d %H:%M:%S')
 
-    # 緯度経度のフォーマットを変換する
+    # 緯度経度を10進数形式に変換する
     for column in [AVM_DATA_COLUMNS[4], AVM_DATA_COLUMNS[5]]:
-        df[column] = pd.to_numeric(df[column], errors='coerce').div(1_000_000)
-        df[column] = df[column].map(lambda value: f'{value:.6f}' if pd.notna(value) else '')
+        df[column] = (
+            df[column]
+            .apply(convert_dms_to_decimal)
+            .map(lambda value: f'{value:.8f}' if pd.notna(value) else '')
+        )
 
     # 動態の表記揺れを統一する
     df = normalize_status(df)

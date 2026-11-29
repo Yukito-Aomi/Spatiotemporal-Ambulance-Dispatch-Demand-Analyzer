@@ -26,7 +26,12 @@ from folium.plugins import MarkerCluster
 OUTPUT_FILE_PATH = 'maps/dispatch_map.html'
 
 
-def generate_dispatch_map(input_file_path, output_file_path: str = str(OUTPUT_DIRECTORY_PATH / OUTPUT_FILE_PATH), zoom_start: int = ZOOM_START) -> None:
+def generate_dispatch_map(
+    input_file_path,
+    output_file_path: str = str(OUTPUT_DIRECTORY_PATH / OUTPUT_FILE_PATH),
+    zoom_start: int = ZOOM_START,
+    limit: int = 0,
+) -> None:
     """
     救急出動履歴がプロットされた地図を生成する関数．
 
@@ -45,6 +50,10 @@ def generate_dispatch_map(input_file_path, output_file_path: str = str(OUTPUT_DI
         input_file_path,
         dtype={DISPATCHES_COLUMNS[0]: 'string'},
     )
+
+    # 描画対象のデータ件数を制限する
+    if limit > 0:
+        df = df.head(limit)
 
     # 緯度・経度を数値型に変換する
     df[DISPATCHES_COLUMNS[4]] = pd.to_numeric(
@@ -104,13 +113,6 @@ def generate_dispatch_map(input_file_path, output_file_path: str = str(OUTPUT_DI
             popup=folium.Popup(popup_html, max_width=300),
         ).add_to(marker_cluster)
 
-    # 全マーカーが画面内に収まるように表示範囲を調整する
-    coordinates = df[
-        [DISPATCHES_COLUMNS[4], DISPATCHES_COLUMNS[5]]
-    ].values.tolist()
-
-    map.fit_bounds(coordinates)
-
     # レイヤーコントロールを追加する
     folium.LayerControl().add_to(map)
 
@@ -149,6 +151,12 @@ def main() -> None:
         default=int(ZOOM_START),
         help='地図の初期ズームレベル',
     )
+    parser.add_argument(
+        '--limit',
+        type=int,
+        default=0,
+        help='地図に描画するデータ件数（0の場合は全件）',
+    )
     args = parser.parse_args()
     
     # 入力元および出力先のパスを設定する
@@ -161,9 +169,9 @@ def main() -> None:
         return
     
     # 地図を生成する
-    generate_dispatch_map(str(input_file_path), str(output_file_path), args.zoom_start)
+    generate_dispatch_map(str(input_file_path), str(output_file_path), args.zoom_start, args.limit)
 
 
 if __name__ == '__main__':
-    # `python -m src.visualization.create_dispatch_map --input-file-path output/data/dispatches.csv`
+    # `python -m src.visualization.create_dispatch_map --input-file-path output/data/dispatches.csv --limit 100`
     main()
