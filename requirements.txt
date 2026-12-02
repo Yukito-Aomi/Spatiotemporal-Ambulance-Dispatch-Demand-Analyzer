@@ -1,3 +1,6 @@
 folium
+matplotlib
 pandas
+pyproj
 python-dotenv
+shapely
