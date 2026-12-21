@@ -327,6 +327,10 @@ def create_grid_statistics(
 
     geojson = {
         'type': 'FeatureCollection',
+        # 後続の到着時間集計・地図生成で同じ設定を再利用する。
+        'grid_size': int(grid_size),
+        'projected_crs': str(projected_crs),
+        'geographic_crs': GEOGRAPHIC_CRS,
         'features': features,
     }
 

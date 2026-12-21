@@ -1,6 +1,9 @@
 folium
+joblib
+lightgbm
 matplotlib
 pandas
 pyproj
 python-dotenv
+scikit-learn
 shapely
